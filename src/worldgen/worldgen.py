@@ -28,17 +28,26 @@ class WorldGen:
 
         # Set low_vram based on available VRAM if not specified
         if low_vram is None:
-            total_vram = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-            low_vram = total_vram < 24
-            print(f"Detected {total_vram:.1f}GB VRAM, {'enabling' if low_vram else 'disabling'} low VRAM mode")
+            if torch.cuda.is_available():
+                total_vram = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+                low_vram = total_vram < 24
+                print(f"Detected {total_vram:.1f}GB VRAM, {'enabling' if low_vram else 'disabling'} low VRAM mode")
+            else:
+                low_vram = True
+                print("CUDA is not available, enabling low VRAM mode")
         self.low_vram = low_vram
 
         if mode == 't2s':
             self.pano_gen_model = build_pano_gen_model(lora_path=lora_path, device=device, low_vram=low_vram)
         elif mode == 'i2s':
             self.pano_gen_model = build_pano_fill_model(lora_path=lora_path, device=device, low_vram=low_vram)
+        elif mode == 'pano':
+            # ElixirQuest generates the equirectangular panorama via Vertex/Gemini.
+            # In this mode WorldGen only estimates depth and builds the 3D artifact,
+            # so loading Flux panorama generation models is unnecessary.
+            self.pano_gen_model = None
         else:
-            raise ValueError(f"Invalid mode: {mode}, mode must be 't2s' or 'i2s'")
+            raise ValueError(f"Invalid mode: {mode}, mode must be 't2s', 'i2s', or 'pano'")
 
         self.use_sharp = use_sharp
         if use_sharp:
